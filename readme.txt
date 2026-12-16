@@ -2,7 +2,7 @@
 Contributors: iqcomputing
 Tags: woocommerce, shipstation, usps, ups, fedex
 Requires at least: 6.5
-Tested up to: 7.0
+Tested up to: 7.2
 Stable tag: 1.2.18
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
@@ -50,13 +50,12 @@ Don't have a ShipStation account? [Open a ShipStation account today!](https://ww
 
 == Changelog ==
 
-= 1.2.18 (2026-11-11) =
+= 1.2.19 (2026-12-17) =
 * Reuses identical package-rate requests within each calculation while retaining every carton's shipping charges, adjustments, and metadata.
 * Adds unique and reused request counts to the rate retrieval debug summary.
 
+= 1.2.18 (2026-12-16) =
+* Defines WordPress 7.2+ support.
+
 = 1.2.17 (2026-10-05) =
 * Restores the default limit to three simultaneous package-rate requests.
-
-= 1.2.16 (2026-10-05) =
-* Raises the default concurrent request limit to four so four-package carts can retrieve individual quotes in one batch on hosts with cURL multi support.
-* Adds debug timing summaries for address setup, packing, rate retrieval, request counts, and individual HTTP batches.
