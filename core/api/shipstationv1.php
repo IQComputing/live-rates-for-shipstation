@@ -599,6 +599,7 @@ class Shipstationv1 extends Shipstation {
 		$endpoint_url = $this->get_endpoint_url( $endpoint );
 		$callback = ( 'post' == $method ) ? 'wp_remote_post' : 'wp_remote_get';
 		$req_args = array(
+			'redirection' => 0,
 			'headers' => array(
 				'Authorization' => 'Basic ' . base64_encode( sprintf( '%s:%s', $this->key, $this->secret ) ),
 				'Content-Type' => 'application/json',

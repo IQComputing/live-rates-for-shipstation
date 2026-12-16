@@ -502,6 +502,13 @@ class Shipping_Method_Shipstation extends \WC_Shipping_Method {
 				'options'		=> $warehouses,
 				'description'	=> esc_html__( 'Select to ship from a different location than the default.', 'live-rates-for-shipstation' ),
 			),
+			'destination_address_type' => array(
+				'title'			=> esc_html__( 'Destination Address Type', 'live-rates-for-shipstation' ),
+				'type'			=> 'select',
+				'options'		=> static::get_address_types( true ),
+				'description'	=> esc_html__( 'Override the default destination address type for this Shipping Zone.', 'live-rates-for-shipstation' ),
+				'default'		=> '',
+			),
 			'minweight' => array(
 				'title'			=> esc_html__( 'Product Weight Fallback', 'live-rates-for-shipstation' ),
 				'type'			=> 'text',
@@ -939,6 +946,28 @@ class Shipping_Method_Shipstation extends \WC_Shipping_Method {
 		);
 
 		return ( isset( $labels [ $key ] ) ) ? $labels[ $key ] : esc_html__( 'Unknown Package', 'live-rates-for-shipstation' );
+
+	}
+
+
+	/**
+	 * Return an array of destination address type options.
+	 *
+	 * @param Boolean $include_inherit
+	 *
+	 * @return Array
+	 */
+	public static function get_address_types( $include_inherit = false ) {
+
+		$types = array(
+			'unknown'	=> esc_html__( 'Unknown', 'live-rates-for-shipstation' ),
+			'yes'		=> esc_html__( 'Residential', 'live-rates-for-shipstation' ),
+			'no'		=> esc_html__( 'Commercial', 'live-rates-for-shipstation' ),
+		);
+
+		return ( false == $include_inherit ) ? $types : array_merge( array(
+			'' => esc_html__( 'Use Global Setting', 'live-rates-for-shipstation' ),
+		), $types );
 
 	}
 

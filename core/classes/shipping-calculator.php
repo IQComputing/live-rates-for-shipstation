@@ -297,10 +297,27 @@ class Shipping_Calculator {
 		}
 
         $this->requests['base'] = array_merge(
-            array( 'address_residential_indicator' => 'unknown'),
             $to_arr,
             $from_arr,
+            array( 'address_residential_indicator' => $this->get_destination_address_type() ),
         );
+
+    }
+
+
+    /**
+     * Return the configured ShipStation destination address type.
+     * Shipping Zone settings override the global integration setting.
+     *
+     * @return String
+     */
+    protected function get_destination_address_type() {
+
+        $global = $this->get( 'ssopt.destination_address_type', 'unknown' );
+        $type   = $this->get( 'destination_address_type', '' );
+        $type   = ( '' === $type ) ? $global : $type;
+
+        return in_array( $type, array( 'unknown', 'yes', 'no' ), true ) ? $type : 'unknown';
 
     }
 

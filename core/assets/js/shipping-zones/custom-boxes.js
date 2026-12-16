@@ -379,7 +379,7 @@ export class CustomBoxes {
 
             /* Price */
             if( box.price ) {
-                $clone.querySelector( '[data-assoc="box_price"]' ).innerHTML = iqlrss.store.currency_symbol + Number( box.price ).toFixed( 2 );
+                $clone.querySelector( '[data-assoc="box_price"]' ).textContent = iqlrss.store.currency_symbol + Number( box.price ).toFixed( 2 );
             }
 
             /* Keep checkbox state */

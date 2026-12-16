@@ -32,9 +32,10 @@ Once you have the above set, you will need to make sure that your ShipStation Pl
 
 1. Navigate to WooCommerce > Settings > Integration > ShipStation and enter your ShipStation REST V2 API Key. Please refer to their documentation to [Access the ShipStation API](https://help.shipstation.com/hc/en-us/articles/360025856212-ShipStation-API).
 1. Once the API Key has been entered and verified, you may select which carriers you would like to support using the Shipping Carriers select box.
+1. Select the default Destination Address Type sent with checkout rate requests. Unknown preserves ShipStation's default behavior; Residential or Commercial forces that classification.
 1. Once you have your carriers selected you can navigate to WooCommerce > Settings > Shipping to setup your Shipping Zones.
 1. Select a zone and click the Add Shipping Method button at the bottom to add "ShipStation Live Rates".
-1. From here you can setup custom boxes and select which services from the previously selected carriers you would like to make available for the selected shipping zone.
+1. From here you can override the Destination Address Type, setup custom boxes, and select which services from the previously selected carriers you would like to make available for the selected shipping zone.
 
 For more information, please review our support article [Live Rates for ShipStation](https://www.iqcomputing.com/support/articles/live-rates-for-shipstation/).
 

@@ -411,6 +411,14 @@ class Settings_Shipstation {
 					'default'		=> '',
 				);
 
+				$appended_fields[ \IQLRSS\Driver::plugin_prefix( 'destination_address_type' ) ] = array(
+					'title'			=> esc_html__( 'Destination Address Type', 'live-rates-for-shipstation' ),
+					'type'			=> 'select',
+					'options'		=> \IQLRSS\Core\Shipping_Method_Shipstation::get_address_types(),
+					'description'	=> esc_html__( 'Send checkout destinations to ShipStation as unknown, residential, or commercial. This can be overridden per Shipping Zone.', 'live-rates-for-shipstation' ),
+					'default'		=> 'unknown',
+				);
+
 				$appended_fields[ \IQLRSS\Driver::plugin_prefix( 'store_phone' ) ] = array(
 					'title' => esc_html__( 'Store Phone Number', 'live-rates-for-shipstation' ),
 					'type' => 'text',

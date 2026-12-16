@@ -9,6 +9,7 @@ Release Date: December 17, 2026
 * Restores a result for every original package, retaining carton charges, adjustments, metadata, and failure handling.
 * Reports unique and reused request counts alongside actual dispatched requests in debug timing summaries.
 * Adds offline regression checks for repeated cartons, totals, Quick Rates, and rate-limit/error behavior.
+* Adds global and per-Shipping Zone destination address type settings for unknown, residential, or commercial rate requests.
 
 = 1.2.18 =
 
