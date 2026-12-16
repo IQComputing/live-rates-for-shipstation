@@ -2,6 +2,11 @@
 
 This is a brief text document keeping track of changes to the plugin. For a full history, see the Github Repository.
 
+= 1.2.18 =
+
+Release Date: December 12, 2026
+* Defines support for WordPress 7.2+
+
 = 1.2.17 =
 
 Release Date: October 05, 2026
