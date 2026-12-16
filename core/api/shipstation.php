@@ -73,15 +73,17 @@ class Shipstation {
 	 */
 	public function __construct( $skip_cache = false ) {
 
-		// Version and rotate the transient namespace so legacy entries and
-		// external object-cache entries cannot suppress refreshed data.
-		$this->prefix 	= sprintf(
+		/**
+		 * Version and rotate the transient namespace so legacy entries and
+		 * external object-cache entries cannot suppress refreshed data.
+		 */
+		$this->prefix = sprintf(
 			'%s_%s_%d',
 			\IQLRSS\Driver::get( 'slug' ),
 			str_replace( '.', '_', \IQLRSS\Driver::get( 'version' ) ),
 			absint( \IQLRSS\Driver::get_opt( 'cache_generation', 0 ) )
 		);
-		$this->key 		= \IQLRSS\Driver::get_ss_opt( 'api_key', '' );
+		$this->key = \IQLRSS\Driver::get_ss_opt( 'api_key', '' );
 
 
 		/**
@@ -295,19 +297,28 @@ class Shipstation {
 	 *
 	 * @param Array $requests Keyed API payloads.
 	 * @param Boolean $quick Use /rates with rate_type=quick.
+	 *
 	 * @return Array Each value is a normalized rate list or WP_Error.
 	 */
 	public function get_shipping_rates_batch( $requests, $quick = false ) {
-		$started = microtime( true );
-		$endpoint = $quick ? 'rates' : 'rates/estimate';
-		$limit = max( 1, min( 6, (int)apply_filters( 'iqlrss/api/rate_concurrency', 3, $this ) ) );
-		$unique_requests = array();
-		$request_keys = array();
-		$fingerprints = array();
+
+		$started			= microtime( true );
+		$endpoint			= $quick ? 'rates' : 'rates/estimate';
+		$limit				= max( 1, min( 6, (int)apply_filters( 'iqlrss/api/rate_concurrency', 3, $this ) ) );
+		$unique_requests	= array();
+		$request_keys		= array();
+		$fingerprints		= array();
+
 		foreach( $requests as $key => $args ) {
-			if( $quick ) $args['rate_options']['rate_type'] = 'quick';
-			// Compare the entire payload, including extension-provided options.
-			// Do not share results across separate calculations or API instances.
+
+			if( $quick ) {
+				$args['rate_options']['rate_type'] = 'quick';
+			}
+
+			/**
+			 * Compare the entire payload, including extension-provided options.
+			 * Do not share results across separate calculations or API instances.
+			 */
 			$fingerprint = hash( 'sha256', serialize( $args ) );
 			if( ! array_key_exists( $fingerprint, $fingerprints ) ) {
 				$fingerprints[ $fingerprint ] = $key;
@@ -315,10 +326,13 @@ class Shipstation {
 			}
 			$request_keys[ $key ] = $fingerprints[ $fingerprint ];
 		}
-		$results = array();
-		$batch_times = array();
-		$dispatched = 0;
+
+		$results		= array();
+		$batch_times	= array();
+		$dispatched	= 0;
+
 		foreach( array_chunk( $unique_requests, $limit, true ) as $batch ) {
+
 			$pending = array();
 			foreach( $batch as $key => $args ) {
 				$error = $this->request_error();
@@ -331,22 +345,29 @@ class Shipstation {
 					'args' => $this->request_args( $args ),
 				);
 			}
-			if( empty( $pending ) ) continue;
+
+			if( empty( $pending ) ) {
+				continue;
+			}
+
 			$batch_started = microtime( true );
-			$responses = Rate_Transport::post_multiple( $pending );
+			$responses     = Rate_Transport::post_multiple( $pending );
 			$batch_times[] = round( ( microtime( true ) - $batch_started ) * 1000, 2 );
-			$dispatched += count( $pending );
+			$dispatched   += count( $pending );
+
 			foreach( $pending as $key => $request ) {
 				$body = $this->parse_response( $responses[ $key ], $endpoint, $batch[ $key ] );
 				if( is_wp_error( $body ) ) {
 					$results[ $key ] = $body;
 					continue;
 				}
+
 				if( $quick ) {
-					$rate_response = $body['rate_response'] ?? array();
-					$packages = $batch[ $key ]['shipment']['packages'] ?? array();
-					$package_args = count( $packages ) === 1 ? reset( $packages ) : array();
+					$rate_response	= $body['rate_response'] ?? array();
+					$packages		= $batch[ $key ]['shipment']['packages'] ?? array();
+					$package_args	= count( $packages ) === 1 ? reset( $packages ) : array();
 					$results[ $key ] = $this->normalize_rates( (array)( $rate_response['rates'] ?? array() ), $package_args, true );
+
 					if( empty( $results[ $key ] ) ) {
 						$results[ $key ] = new \WP_Error( 'iqlrss_quick_unavailable', esc_html__( 'Quick Rates did not return usable rates.', 'live-rates-for-shipstation' ), array( 'fallback' => true ) );
 					}
@@ -355,14 +376,18 @@ class Shipstation {
 				}
 			}
 		}
-		// Restore the caller's keys and order, including packages whose shared
-		// request failed. Arrays retain PHP's copy-on-write isolation; errors are
-		// cloned so handling one package cannot mutate another package's result.
+
+		/**
+		 * Restore the caller's keys and order, including packages whose shared
+		 * request failed. Arrays retain PHP's copy-on-write isolation; errors are
+		 * cloned so handling one package cannot mutate another package's result.
+		 */
 		$package_results = array();
 		foreach( $request_keys as $key => $unique_key ) {
 			$result = $results[ $unique_key ];
 			$package_results[ $key ] = is_wp_error( $result ) ? clone $result : $result;
 		}
+
 		$this->log( esc_html__( 'ShipStation rate retrieval timing', 'live-rates-for-shipstation' ), 'debug', array(
 			'endpoint' => $endpoint,
 			'rate_type' => $quick ? 'quick' : 'estimate',
@@ -377,23 +402,44 @@ class Shipstation {
 			'elapsed_ms' => round( ( microtime( true ) - $started ) * 1000, 2 ),
 			'error_count' => count( array_filter( $package_results, 'is_wp_error' ) ),
 		) );
+
 		return $package_results;
+
 	}
 
 
-	/** Map both response shapes to the calculator's rate format. */
+	/**
+	 * Map both response shapes to the calculator's rate format.
+	 *
+	 * @param Array $body
+	 * @param Array $api_args
+	 * @param Boolean $quick
+	 *
+	 * @return Array
+	 */
 	protected function normalize_rates( $body, $api_args = array(), $quick = false ) {
+
 		$data = array();
 		$requested_package_type = $api_args['package_code'] ?? '';
-		$allowed_package_types = array_filter( array( 'package', $requested_package_type ) );
+		$allowed_package_types	= array_filter( array( 'package', $requested_package_type ) );
+
 		foreach( $body as $rate ) {
-			if( ! is_array( $rate ) || empty( $rate['service_code'] ) || empty( $rate['carrier_id'] ) || ! isset( $rate['shipping_amount']['amount'] ) ) continue;
-			if( ! empty( $rate['error_messages'] ) || ! is_numeric( $rate['shipping_amount']['amount'] ) || $rate['shipping_amount']['amount'] <= 0 ) continue;
+
+			if( ! is_array( $rate ) || empty( $rate['service_code'] ) || empty( $rate['carrier_id'] ) || ! isset( $rate['shipping_amount']['amount'] ) ) {
+				continue;
+			}
+
+			if( ! empty( $rate['error_messages'] ) || ! is_numeric( $rate['shipping_amount']['amount'] ) || $rate['shipping_amount']['amount'] <= 0 ) {
+				continue;
+			}
+
 			if(
 				! empty( $requested_package_type )
 				&& ! empty( $rate['package_type'] )
 				&& ! in_array( $rate['package_type'], $allowed_package_types, true )
-			) continue;
+			) {
+				continue;
+			}
 
 			$est = array(
 				'name' => $rate['service_type'] ?? $rate['service_code'],
@@ -410,6 +456,7 @@ class Shipstation {
 			if( ! empty( $rate['other_amount']['amount'] ) ) {
 				$est['other_costs']['service_other'] = $rate['other_amount'];
 			}
+
 			if( $quick ) {
 				foreach( array( 'insurance_amount', 'confirmation_amount' ) as $charge ) {
 					if( ! empty( $rate[ $charge ]['amount'] ) ) {
@@ -419,7 +466,9 @@ class Shipstation {
 			}
 			$data[] = $est;
 		}
+
 		return $data;
+
 	}
 
 
@@ -800,86 +849,145 @@ class Shipstation {
 	 * @return Array|WP_Error $response
 	 */
 	protected function make_request( $method, $endpoint, $args = array() ) {
+
 		$error = $this->request_error();
-		if( $error ) return $this->log( $error, 'warning' );
+		if( $error ) {
+			return $this->log( $error, 'warning' );
+		}
 
 		$endpoint_url = $this->get_endpoint_url( $endpoint );
 		$callback = ( 'post' === $method ) ? 'wp_remote_post' : 'wp_remote_get';
 		$req_args = $this->request_args( 'post' === $method ? $args : null );
+
 		if( 'get' === $method && ! empty( $args ) ) {
 			$endpoint_url = add_query_arg( $args, $endpoint_url );
 		}
+
 		$request = call_user_func( $callback, esc_url( $endpoint_url ), $req_args );
 		return $this->parse_response( $request, $endpoint, $args );
+
 	}
 
 
-	/** Request options shared by the WordPress and concurrent transports. */
+	/**
+	 * Return request options shared by the WordPress and concurrent transports.
+	 *
+	 * @param Array|null $args
+	 *
+	 * @return Array
+	 */
 	protected function request_args( $args = null ) {
+
 		$request = array(
-			'timeout' => 20,
-			'httpversion' => '1.1',
-			'redirection' => 0,
-			'headers' => array( 'API-Key' => $this->key, 'Content-Type' => 'application/json' ),
+			'timeout'		=> 20,
+			'httpversion'	=> '1.1',
+			'redirection'	=> 0,
+			'headers'		=> array( 'API-Key' => $this->key, 'Content-Type' => 'application/json' ),
 		);
-		if( null !== $args ) $request['body'] = wp_json_encode( $args );
+
+		if( null !== $args ) {
+			$request['body'] = wp_json_encode( $args );
+		}
+
 		return $request;
+
 	}
 
 
-	/** Stop additional batches during ShipStation's Retry-After period. */
+	/**
+	 * Return an error when requests should stop before another batch.
+	 *
+	 * @return WP_Error|null
+	 */
 	protected function request_error() {
+
 		if( empty( $this->key ) ) {
 			return new \WP_Error( 401, esc_html__( 'No ShipStation REST API Key found.', 'live-rates-for-shipstation' ) );
 		}
+
 		$until = (int)get_transient( $this->backoff_key() );
 		if( $until > time() ) {
 			return new \WP_Error( 429, esc_html__( 'ShipStation rate limit reached. Please try again shortly.', 'live-rates-for-shipstation' ), array( 'status' => 429, 'retry_after' => $until - time() ) );
 		}
+
 		return null;
+
 	}
 
 
+	/**
+	 * Return the transient key for this API key's request backoff.
+	 *
+	 * @return String
+	 */
 	protected function backoff_key() {
 		return 'iqlrss_backoff_' . md5( (string)$this->key );
 	}
 
 
-	/** Decode responses consistently, including concurrent transport failures. */
+	/**
+	 * Decode responses consistently, including concurrent transport failures.
+	 *
+	 * @param Array|WP_Error $request
+	 * @param String $endpoint
+	 * @param Array $args
+	 *
+	 * @return Array|WP_Error
+	 */
 	protected function parse_response( $request, $endpoint, $args ) {
-		if( is_wp_error( $request ) ) return $this->log( $request, 'error' );
-		$code = (int)wp_remote_retrieve_response_code( $request );
-		$body = json_decode( wp_remote_retrieve_body( $request ), true );
+
+		if( is_wp_error( $request ) ) {
+			return $this->log( $request, 'error' );
+		}
+
+		$code	= (int)wp_remote_retrieve_response_code( $request );
+		$body	= json_decode( wp_remote_retrieve_body( $request ), true );
+
 		if( 429 === $code ) {
-			$retry = wp_remote_retrieve_header( $request, 'retry-after' );
+
+			$retry   = wp_remote_retrieve_header( $request, 'retry-after' );
 			$seconds = is_numeric( $retry ) ? (int)$retry : ( strtotime( (string)$retry ) - time() );
 			$seconds = max( 1, $seconds > 0 ? $seconds : 60 );
-			$until = max( time() + $seconds, (int)get_transient( $this->backoff_key() ) );
+			$until   = max( time() + $seconds, (int)get_transient( $this->backoff_key() ) );
+
 			set_transient( $this->backoff_key(), $until, $until - time() );
 			return $this->log( new \WP_Error( 429, esc_html__( 'ShipStation rate limit reached. Please try again shortly.', 'live-rates-for-shipstation' ), array( 'status' => 429, 'retry_after' => $until - time() ) ), 'warning' );
 		}
-		// Carrier throttling can be embedded in a successful HTTP response.
-		// Keep any successful rates, but do not immediately retry the failures.
+
+		/**
+		 * Carrier throttling can be embedded in a successful HTTP response.
+		 * Keep any successful rates, but do not immediately retry the failures.
+		 */
 		foreach( (array)( $body['rate_response']['errors'] ?? array() ) as $error ) {
 			$error_code = strtolower( (string)( $error['error_code'] ?? '' ) );
 			if( false !== strpos( $error_code, 'rate_limit' ) || false !== strpos( $error_code, 'throttl' ) ) {
 				$until = max( time() + 60, (int)get_transient( $this->backoff_key() ) );
 				set_transient( $this->backoff_key(), $until, $until - time() );
-				if( empty( $body['rate_response']['rates'] ) ) return $this->request_error();
+
+				if( empty( $body['rate_response']['rates'] ) ) {
+					return $this->request_error();
+				}
+
 				break;
 			}
 		}
+
 		if( 200 !== $code || ! is_array( $body ) ) {
-			$err_code = $code;
-			$err_msg = esc_html__( 'Error encountered during request.', 'live-rates-for-shipstation' );
+
+			$err_code	= $code;
+			$err_msg	= esc_html__( 'Error encountered during request.', 'live-rates-for-shipstation' );
+
 			if( ! empty( $body['errors'] ) && is_array( $body['errors'] ) ) {
-				$error = reset( $body['errors'] );
+
+				$error    = reset( $body['errors'] );
 				$err_code = ! empty( $error['error_code'] ) && 'unspecified' !== $error['error_code'] ? $error['error_code'] : $err_code;
-				$err_msg = $error['message'] ?? $err_msg;
+				$err_msg  = $error['message'] ?? $err_msg;
+
 				if( 'unauthorized' === $err_code ) {
 					$err_msg .= ' ' . esc_html__( '(API Key may be invalid)', 'live-rates-for-shipstation' );
 				}
 			}
+
 			return $this->log( new \WP_Error( $err_code ?: 'iqlrss_invalid_response', $err_msg, array(
 				'status' => $code,
 				'fallback' => in_array( $code, array( 400, 404, 422 ), true ),
@@ -892,7 +1000,9 @@ class Shipstation {
 			'code' => $code,
 			'response' => $body,
 		) );
+
 		return $body;
+
 	}
 
 
@@ -904,12 +1014,10 @@ class Shipstation {
 	 * @return String $url
 	 */
 	protected function get_endpoint_url( $endpoint ) {
-
 		return sprintf( '%s/v2/%s/',
 			'https://api.shipstation.com',
 			$endpoint
 		);
-
 	}
 
 
@@ -922,13 +1030,11 @@ class Shipstation {
 	 * @return String
 	 */
 	protected function prefix_key( $key, $sep = '_' ) {
-
 		return sprintf( '%s%s%s',
 			$this->prefix, // Plugin slug
 			preg_replace( '/[^-_]/', '', $sep ),
 			$key
 		);
-
 	}
 
 }
