@@ -51,10 +51,11 @@ Don't have a ShipStation account? [Open a ShipStation account today!](https://ww
 
 == Changelog ==
 
-= 1.2.19 (2026-12-17) =
+= 1.2.19 (2026-12-28) =
 * Reuses identical package-rate requests within each calculation while retaining every carton's shipping charges, adjustments, and metadata.
 * Adds unique and reused request counts to the rate retrieval debug summary.
 * Adds global and per-Shipping Zone destination address type settings for unknown, residential, or commercial rate requests.
+* Patches niche quick rate and multi-package rate conflicts.
 
 = 1.2.18 (2026-12-16) =
 * Defines WordPress 7.2+ support.
