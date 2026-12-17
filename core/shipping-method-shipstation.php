@@ -258,7 +258,6 @@ class Shipping_Method_Shipstation extends \WC_Shipping_Method {
 	 *
 	 * @param String $display
 	 * @param WC_Meta_Data $wc_meta
-	 * @param WC_Order $wc_order
 	 *
 	 * @return String $display
 	 */
@@ -426,7 +425,7 @@ class Shipping_Method_Shipstation extends \WC_Shipping_Method {
 	 * Hide certain metadata from the Admin Order screen.
 	 * Otherwise, it formats it as label value pairs.
 	 *
-	 * @param Arary $meta_keys
+	 * @param Array $meta_keys
 	 *
 	 * @return Array $meta_keys
 	 */
@@ -502,6 +501,13 @@ class Shipping_Method_Shipstation extends \WC_Shipping_Method {
 				'type'			=> 'select',
 				'options'		=> $warehouses,
 				'description'	=> esc_html__( 'Select to ship from a different location than the default.', 'live-rates-for-shipstation' ),
+			),
+			'destination_address_type' => array(
+				'title'			=> esc_html__( 'Destination Address Type', 'live-rates-for-shipstation' ),
+				'type'			=> 'select',
+				'options'		=> static::get_address_types( true ),
+				'description'	=> esc_html__( 'Override the default destination address type for this Shipping Zone.', 'live-rates-for-shipstation' ),
+				'default'		=> '',
 			),
 			'minweight' => array(
 				'title'			=> esc_html__( 'Product Weight Fallback', 'live-rates-for-shipstation' ),
@@ -638,6 +644,9 @@ class Shipping_Method_Shipstation extends \WC_Shipping_Method {
 	/**
 	 * Automatic dynamic method inherited from parent.
 	 * Generate HTML for service fields.
+	 * 
+	 * @param String $key
+	 * @param Array $data
 	 *
 	 * @return String - HTML
 	 */
@@ -686,6 +695,9 @@ class Shipping_Method_Shipstation extends \WC_Shipping_Method {
 
 	/**
 	 * Validate service field.
+	 * 
+	 * @param String $key
+	 * @param Mixed $value
 	 *
 	 * @return Array $services
 	 */
@@ -791,15 +803,15 @@ class Shipping_Method_Shipstation extends \WC_Shipping_Method {
 
 		/**
 		 * Allow overriding the Shipping Calculator object.
-		 * Must inherit IQLRSS\Core\Classes\Shipping_Calculator
+		 * Must inherit IQLRSS\Core\Classes\Shipping_Calculator.
 		 *
 		 * @hook filter
 		 *
-		 * @param \IQLRSS\Core\Classes\Shipping_Calculator $calculator
-		 * @param Array $packages - The cart contents. See $packages['contents'] for items.
-		 * @param \IQLRSS\Core\Shipping_Method_Shipstation $this
+		 * @param \IQLRSS\Core\Classes\Shipping_Calculator $calculator - The Shipping Calculator object.
+		 * @param Array $cart - The cart package. See $cart['contents'] for items.
+		 * @param \IQLRSS\Core\Shipping_Method_Shipstation $this - The Shipping Method object.
 		 *
-		 * @return Array $settings
+		 * @return \IQLRSS\Core\Classes\Shipping_Calculator $calculator
 		 */
 		$maybe_calc = apply_filters( 'iqlrss/shipping/calculator_object', $calculator, $cart, $this );
 		if( is_object( $maybe_calc ) && $maybe_calc !== $calculator ) {
@@ -934,6 +946,28 @@ class Shipping_Method_Shipstation extends \WC_Shipping_Method {
 		);
 
 		return ( isset( $labels [ $key ] ) ) ? $labels[ $key ] : esc_html__( 'Unknown Package', 'live-rates-for-shipstation' );
+
+	}
+
+
+	/**
+	 * Return an array of destination address type options.
+	 *
+	 * @param Boolean $include_inherit
+	 *
+	 * @return Array
+	 */
+	public static function get_address_types( $include_inherit = false ) {
+
+		$types = array(
+			'unknown'	=> esc_html__( 'Unknown', 'live-rates-for-shipstation' ),
+			'yes'		=> esc_html__( 'Residential', 'live-rates-for-shipstation' ),
+			'no'		=> esc_html__( 'Commercial', 'live-rates-for-shipstation' ),
+		);
+
+		return ( false == $include_inherit ) ? $types : array_merge( array(
+			'' => esc_html__( 'Use Global Setting', 'live-rates-for-shipstation' ),
+		), $types );
 
 	}
 

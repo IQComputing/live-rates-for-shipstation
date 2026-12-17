@@ -182,7 +182,7 @@ class Rest_Router {
         \IQLRSS\Driver::set_ss_opt( 'apiv1_secret', $keydata['new']['secret'] );
 
         // Ping the stores so that it sets the currently connected store ID.
-        $request = ( new Api\Shipstationv1( $skip_cache = true ) )->get_stores();
+        $request = ( new Api\Shipstationv1( $cache = false ) )->get_stores();
 
         // Error - Something went wrong, the API should let us know.
         if( is_wp_error( $request ) || empty( $request ) ) {

@@ -2,8 +2,8 @@
 Contributors: iqcomputing
 Tags: woocommerce, shipstation, usps, ups, fedex
 Requires at least: 6.5
-Tested up to: 7.0
-Stable tag: 1.2.14
+Tested up to: 7.2
+Stable tag: 1.2.18
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -44,25 +44,20 @@ Don't have a ShipStation account? [Open a ShipStation account today!](https://ww
 1. Install this (Live Rates for ShipStation) plugin either manually or via the WordPress Plugin Repository.
 1. Navigate to WooCommerce > Settings > Integration > ShipStation and enter your ShipStation REST V2 API Key. Please refer to their documentation to [Access the ShipStation API](https://help.shipstation.com/hc/en-us/articles/360025856212-ShipStation-API).
 1. Once the API Key has been entered and verified, you may select which carriers you would like to support using the Shipping Carriers select box.
+1. Select the default Destination Address Type sent with checkout rate requests. Unknown preserves ShipStation's default behavior; Residential or Commercial forces that classification.
 1. Once you have your carriers selected you can navigate to WooCommerce > Settings > Shipping to setup your Shipping Zones.
 1. Select a zone and click the Add Shipping Method button at the bottom to add "ShipStation Live Rates".
-1. From here you can setup custom boxes and select which services from the previously selected carriers you would like to make available for the selected shipping zone.
+1. From here you can override the Destination Address Type, setup custom boxes, and select which services from the previously selected carriers you would like to make available for the selected shipping zone.
 
 == Changelog ==
 
-= 1.2.14 (2026-09-14) =
-* Fixes PHP 8 operand type errors in WooCommerce order rate metadata and custom box calculations.
-* Correctly associates adjustments and other costs with package rates while safely handling legacy metadata.
-* Normalizes box-packer item values and dimensions before arithmetic.
+= 1.2.19 (2026-12-17) =
+* Reuses identical package-rate requests within each calculation while retaining every carton's shipping charges, adjustments, and metadata.
+* Adds unique and reused request counts to the rate retrieval debug summary.
+* Adds global and per-Shipping Zone destination address type settings for unknown, residential, or commercial rate requests.
 
-= 1.2.13 (2026-09-04) =
-* Fixes ShipStation rates being returned but not displayed by WooCommerce.
-* Safely remaps reconnected carrier accounts and matches enabled zone services.
-* Fixes shipping-zone service field saving and clears stale shipping caches on upgrade.
-* Accepts carrier-default package quotes and uses instance-aware WooCommerce rate IDs.
-* Preserves enabled service selections and safely handles incomplete carrier, service, or warehouse data.
-* Improves Shipping Zone availability and initializes the intended ShipStation API cache lifetime.
+= 1.2.18 (2026-12-16) =
+* Defines WordPress 7.2+ support.
 
-= 1.2.12 (2026-08-17) =
-* New "Max Packing Percentage" field to Custom Boxes (Thanks @ils1225 - Good idea!)
-* Updates Custom Box unit/dimension labels to match WooCommerce Settings (Thanks @ils1225)!
+= 1.2.17 (2026-10-05) =
+* Restores the default limit to three simultaneous package-rate requests.
