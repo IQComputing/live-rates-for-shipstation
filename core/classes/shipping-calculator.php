@@ -109,8 +109,8 @@ class Shipping_Calculator {
      *      'instance_id'=> WC_Shipping_Zone ID
      *      'weight_unit'=> 'Store Weight Unit String'
      *      'dim_unit'   => 'Store Dimensions Unit String'
-     *      'cart'       => array( 'quantity' => 2 ), // See WC_Cart cart_contens (Entirely optional, quantity always defaults to 1) [Acts as a Global]
-     *      'items'      => array( // See WC_Cart cart_contens (Entirely optional, quantity always defaults to 1) [Acts as a "Specific" or Global Override]
+     *      'cart'       => array( 'quantity' => 2 ) WC_Cart item defaults applied to every product. Quantity defaults to 1.
+     *      'items'      => array() Product-specific WC_Cart item values override the global defaults.
      *          product_id => array(
      *              'quantity' => 1,
      *          )
@@ -257,14 +257,26 @@ class Shipping_Calculator {
             $products = array_filter( $dataset, fn( $obj ) => is_a( $obj, '\WC_Product' ) );
         }
 
-        // Set Cart
-        $items = $this->get( 'items', array() );  // These override globals using product_id as the key association. Usually set as args?
+        // Build synthetic cart items from global defaults and per-product overrides.
+        $global_item = ( isset( $this->args['cart'] ) && is_array( $this->args['cart'] ) ) ? $this->args['cart'] : array();
+        $items       = (array)$this->get( 'items', array() );
+
         if( ! empty( $products ) ) {
             foreach( $products as $product ) {
-                $this->cart[ $product->get_id() ] = array(
-                    'quantity'  => ( isset( $items[ $product->get_id() ] ) ) ? $items[ $product->get_id() ] : 1,
-                    'data'      => $product,
-                );
+
+                $product_id = $product->get_id();
+                $item = $items[ $product_id ] ?? array();
+
+                // Maintain compatibility with scalar quantity overrides.
+                if( ! is_array( $item ) ) {
+                    $item = array( 'quantity' => $item );
+                }
+
+                $cart_item = array_merge( array( 'quantity' => 1 ), $global_item, $item );
+                $cart_item['quantity'] = ( is_numeric( $cart_item['quantity'] ) && $cart_item['quantity'] > 0 ) ? (int)$cart_item['quantity'] : 1;
+                $cart_item['data'] = $product;
+
+                $this->cart[ $product_id ] = $cart_item;
             }
         }
 
