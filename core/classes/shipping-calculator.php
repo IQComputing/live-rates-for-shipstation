@@ -1583,6 +1583,9 @@ class Shipping_Calculator {
      */
     protected function process_service_adjustments( &$wc_rate, $shiprate, $package_arr, $service_arr = array() ) {
 
+		$package_count = count( (array)$wc_rate['cost'] );
+		$base_cost     = array_sum( (array)$wc_rate['cost'] );
+
         // Service Specific Adjustments
         if( ! empty( $service_arr['adjustment_type'] ) ) {
 
@@ -1591,7 +1594,7 @@ class Shipping_Calculator {
 
             if( $adjustment >= 0 ) {
 
-                $adjustment_cost = ( 'percentage' == $adjustment_type ) ? ( floatval( $shiprate['cost'] ) * ( floatval( $adjustment ) / 100 ) ) : floatval( $adjustment );
+                $adjustment_cost = ( 'percentage' == $adjustment_type ) ? ( $base_cost * ( floatval( $adjustment ) / 100 ) ) : ( floatval( $adjustment ) * $package_count );
                 $wc_rate['cost'][] = $adjustment_cost;
                 $wc_rate['meta_data']['rates'][0]['adjustment'] = array(
                     'type' => $adjustment_type,
@@ -1609,7 +1612,7 @@ class Shipping_Calculator {
 
             if( $global_adjustment > 0 ) {
 
-                $adjustment_cost = ( 'percentage' === $global_adjustment_type ) ? ( floatval( $shiprate['cost'] ) * ( floatval( $global_adjustment ) / 100 ) ) : floatval( $global_adjustment );
+                $adjustment_cost = ( 'percentage' === $global_adjustment_type ) ? ( $base_cost * ( floatval( $global_adjustment ) / 100 ) ) : ( floatval( $global_adjustment ) * $package_count );
                 $wc_rate['cost'][] = $adjustment_cost;
                 $wc_rate['meta_data']['rates'][0]['adjustment'] = array(
                     'type' => $global_adjustment_type,
