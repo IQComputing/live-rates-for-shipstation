@@ -2,14 +2,14 @@
 /**
  * Rate retrieval regression tests using real WordPress HTTP classes.
  *
- * Run: IQLRSS_WP_ROOT=/path/to/wordpress php tests/rate-retrieval.php
+ * Run: IQLRSS_WP_ROOT=/path/to/wordpress php tests/Custom/rate-retrieval.php
  * No WordPress database or ShipStation credentials are used.
  */
 namespace IQLRSS {
     if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
     class Driver {
         public static $options = array();
-        public static function get( $key ) { return 'version' === $key ? '1.2.17' : 'iqlrss'; }
+        public static function get( $key ) { return 'version' === $key ? '1.2.18' : 'iqlrss'; }
         public static function get_opt( $key, $default = '' ) { return $default; }
         public static function get_ss_opt( $key, $default = '', $skip = false ) { return self::$options[$key] ?? $default; }
         public static function plugin_prefix( $key ) { return 'iqlrss_' . $key; }
@@ -55,11 +55,12 @@ namespace {
     function wp_is_stream($path) { return false; }
     function WC() { return (object) array('customer' => null); }
 
-    require dirname(__DIR__) . '/core/traits/logger.php';
-    require dirname(__DIR__) . '/core/api/rate-transport.php';
-    require dirname(__DIR__) . '/core/api/shipstation.php';
+    $plugin_root = dirname( __DIR__, 2 );
+    require $plugin_root . '/core/traits/logger.php';
+    require $plugin_root . '/core/api/rate-transport.php';
+    require $plugin_root . '/core/api/shipstation.php';
 
-    require dirname(__DIR__) . '/core/classes/shipping-calculator.php';
+    require $plugin_root . '/core/classes/shipping-calculator.php';
 
     set_error_handler(function($level, $message, $file, $line) {
         if (!(error_reporting() & $level)) return false;
@@ -255,7 +256,7 @@ namespace {
         };
         $rates = (new Fixture_Calculator(array(package(), package())))->run();
         equal(array_sum($rates[0]['cost']), 24.0, 'Estimate fallback');
-        equal(count($GLOBALS['http_calls']), 3, 'One combined attempt then two estimates');
+        equal(count($GLOBALS['http_calls']), 2, 'One combined attempt then one shared estimate');
     };
     $tests['authentication failures do not generate fallback traffic'] = function() {
         $GLOBALS['mock_http'] = fn($url, $args) => response(array(), 401);
@@ -303,7 +304,8 @@ namespace {
     $tests['rate limit stops later batches and honors Retry-After'] = function() {
         $GLOBALS['mock_http'] = fn($url, $args) => response(array(), 429, array('retry-after' => '90'));
         $api = new Fixture_API();
-        $results = $api->get_shipping_rates_batch(array_fill(0, 8, array('weight' => array('value' => 1, 'unit' => 'pound'))));
+        $requests = array_map( fn( $weight ) => array('weight' => array('value' => $weight, 'unit' => 'pound')), range( 1, 8 ) );
+        $results = $api->get_shipping_rates_batch($requests);
         equal(count($GLOBALS['http_calls']), 3, 'Only initial bounded batch sent');
         equal(count($results), 8, 'Every request represented');
         foreach ($results as $r) equal($r->get_error_data()['status'], 429, 'Rate limit preserved');
@@ -388,7 +390,8 @@ namespace {
         $limit = fn() => 2;
         add_filter('iqlrss/api/rate_concurrency', $limit);
         $GLOBALS['mock_http'] = fn($url, $args) => response(array(), 429, array('retry-after' => '30'));
-        (new Fixture_API())->get_shipping_rates_batch(array_fill(0, 7, array()));
+        $requests = array_map( fn( $key ) => array('request_key' => $key), range( 1, 7 ) );
+        (new Fixture_API())->get_shipping_rates_batch($requests);
         equal(count($GLOBALS['http_calls']), 2, 'Configured batch size');
         remove_filter('iqlrss/api/rate_concurrency', $limit);
     };

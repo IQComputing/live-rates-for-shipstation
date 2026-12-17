@@ -33,7 +33,7 @@ class ShipStationApi extends \IQLRSS\Core\Api\Shipstation {
 
 		$this->prefix = 'mockiqlrss';
 		$this->key = 'mockiqlrss';
-		$this->skip_cache = true;
+		$this->cache = false;
 		$this->cache_time = 1;
 
 	}

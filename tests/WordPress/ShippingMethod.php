@@ -16,10 +16,13 @@ class ShippingMethod extends PHPUnit\TestCase {
 
 
 	/**
-	 * Error Logged - Destination To - Missing Country
+	 * The shipping method initializes its current WooCommerce identity.
 	 */
-	public function test_tmp() {
-		$this->assertTrue( true );
+	public function test_method_properties() {
+		$this->assertSame( 'iqlrss_shipstation', $this->coreMethod->id );
+		$this->assertSame( 'Live Rates for ShipStation', $this->coreMethod->method_title );
+		$this->assertContains( 'shipping-zones', $this->coreMethod->supports );
+		$this->assertArrayHasKey( 'services', $this->coreMethod->instance_form_fields );
 	}
 
 

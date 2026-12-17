@@ -13,11 +13,20 @@
 /**------------------------------------------------------------------------------------------------ **/
 if( ! class_exists( 'WC_Shipping_Method' ) ) {
 class WC_Shipping_Method {
-    function get_option( $key, $default = '' ) {
-        switch( $key ) {
-            case 'services': return get_data( ucwords( $key ) ); break;
-        }
-    }
+	public $id = '';
+	public $instance_id = 0;
+	public $method_title = '';
+	public $method_description = '';
+	public $supports = array();
+	public $instance_form_fields = array();
+	public $title = '';
+
+	public function get_option( $key, $default = '' ) {
+		switch( $key ) {
+			case 'services': return get_data( ucwords( $key ) );
+		}
+		return $default;
+	}
 }
 }
 
@@ -28,7 +37,9 @@ class WC_Shipping_Method {
 /**------------------------------------------------------------------------------------------------ **/
 if( ! class_exists( 'WC_Shipping_Zones' ) ) {
 class WC_Shipping_Zones {
-    function get_shipping_method() { return new WC_Shipping_Method(); }
+	public static function get_shipping_method( $instance_id = 0 ) {
+		return new WC_Shipping_Method();
+	}
 }
 }
 
@@ -55,7 +66,7 @@ class WC_Product {
 	);
 
 	public function __construct( $data = array() ) { $this->data = $data; }
-	public function __call( $name, $args = array() ) { return $this->data[ str_replace( 'get_', '', $name ) ]; }
+	public function __call( $name, $args = array() ) { return $this->data[ str_replace( 'get_', '', $name ) ] ?? null; }
 	public function set( $key, $val ) { $this->data[ $key ] = $val; }
 	public function needs_shipping() { return true; }
 
@@ -70,7 +81,7 @@ class WC_Product {
 class WC_Countries {
 	public function __call( $method, $args = array() ) {
 		switch( $method ) {
-			case 'get_base_county': return 'WCBaseCountry';
+			case 'get_base_country': return 'WCBaseCountry';
 			case 'get_base_postcode': return 'WCBasePostcode';
 			case 'get_base_city': return 'WCBaseCity';
 			case 'get_base_state': return 'WCBaseState';
@@ -129,7 +140,10 @@ function WC() {
 function wc_get_products( $args = array() ) {
 	$products = array();
 	$data 	  = get_data( 'Products' );
-	foreach( $data as $p ) $products[] = new \WC_Product( $p );
+	foreach( $data as $p ) {
+		if( ! empty( $args['include'] ) && ! in_array( absint( $p['id'] ), $args['include'], true ) ) continue;
+		$products[] = new \WC_Product( $p );
+	}
 	return $products;
 }
 

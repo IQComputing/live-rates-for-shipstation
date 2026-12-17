@@ -4,8 +4,6 @@
  *
  * @todo extend this to test against mock WC_Cart data.
  *
- * @internal Results expect 3 Warnings [W] that are logs.
- *
  * :: Tests - Base
  * :: Tests - Requests Individual
  * :: Tests - One Big Box
@@ -52,6 +50,117 @@ class TestShippingCalculator extends PHPUnit\TestCase {
 	public function test_cartHasData() {
 		$cart = $this->calc->getProp( 'cart', array() );
 		$this->assertTrue( array_key_exists( 'data', reset( $cart ) ) );
+	}
+
+	/**
+	 * Product datasets honor global cart defaults and item overrides.
+	 */
+	public function test_product_cart_item_overrides() {
+
+		$products = array_slice( array_values( $this->getProducts( 'mock' ) ), 0, 2 );
+		$override_id = $products[1]->get_id();
+		$this->calc = new MockShippingCalculator( $products, array(
+			'cart' => array(
+				'quantity' => 2,
+				'custom'   => 'global',
+			),
+			'items' => array(
+				$override_id => array(
+					'quantity' => 3,
+					'custom'   => 'item',
+				),
+			),
+		) );
+
+		$cart = $this->calc->getProp( 'cart', array() );
+		$this->assertSame( 2, $cart[ $products[0]->get_id() ]['quantity'] );
+		$this->assertSame( 'global', $cart[ $products[0]->get_id() ]['custom'] );
+		$this->assertSame( 3, $cart[ $override_id ]['quantity'] );
+		$this->assertSame( 'item', $cart[ $override_id ]['custom'] );
+	}
+
+	/**
+	 * Scalar item values remain compatible as quantity overrides.
+	 */
+	public function test_product_scalar_quantity_override() {
+
+		$products = $this->getProducts( 'mock' );
+		$product = reset( $products );
+		$this->calc = new MockShippingCalculator( array( $product ), array(
+			'items' => array(
+				$product->get_id() => 4,
+			),
+		) );
+
+		$cart = $this->calc->getProp( 'cart', array() );
+		$this->assertSame( 4, $cart[ $product->get_id() ]['quantity'] );
+	}
+
+	/**
+	 * Product IDs load only the products requested by the developer API.
+	 */
+	public function test_product_id_dataset() {
+
+		$this->calc = new MockShippingCalculator( array( 1, 3 ) );
+		$cart = $this->calc->getProp( 'cart', array() );
+
+		$this->assertSame( array( 1, 3 ), array_keys( $cart ) );
+	}
+
+	/**
+	 * Synthetic cart quantities are positive integers and product data cannot be replaced.
+	 */
+	public function test_product_cart_item_normalization() {
+
+		$products = array_slice( array_values( $this->getProducts( 'mock' ) ), 0, 4 );
+		$this->calc = new MockShippingCalculator( $products, array(
+			'cart' => array(
+				'quantity' => 0,
+			),
+			'items' => array(
+				$products[1]->get_id() => -2,
+				$products[2]->get_id() => array(
+					'quantity' => '3.9',
+					'data'     => 'untrusted-product-data',
+				),
+				$products[3]->get_id() => 'invalid',
+			),
+		) );
+
+		$cart = $this->calc->getProp( 'cart', array() );
+		$this->assertSame( 1, $cart[ $products[0]->get_id() ]['quantity'] );
+		$this->assertSame( 1, $cart[ $products[1]->get_id() ]['quantity'] );
+		$this->assertSame( 3, $cart[ $products[2]->get_id() ]['quantity'] );
+		$this->assertSame( $products[2], $cart[ $products[2]->get_id() ]['data'] );
+		$this->assertSame( 1, $cart[ $products[3]->get_id() ]['quantity'] );
+	}
+
+	/**
+	 * Full WooCommerce cart datasets retain hashes, contents, and destination data.
+	 */
+	public function test_cart_dataset() {
+
+		$products = $this->getProducts( 'mock' );
+		$product = reset( $products );
+		$contents = array(
+			'cart-item-hash' => array(
+				'quantity' => 2,
+				'data'     => $product,
+			),
+		);
+		$this->calc = new MockShippingCalculator( array(
+			'contents'    => $contents,
+			'destination' => array(
+				'country'  => 'US',
+				'postcode' => '63021',
+			),
+			'rates' => array( 'stale-rate-data' ),
+		) );
+
+		$this->assertSame( 'cart', $this->calc->getProp( 'datatype' ) );
+		$this->assertSame( $contents, $this->calc->getProp( 'cart' ) );
+		$this->assertSame( '63021', $this->calc->get( 'destination' )['postcode'] );
+		$this->assertSame( 'not-retained', $this->calc->get( 'rates', 'not-retained' ) );
 	}
 
 	/**
@@ -113,9 +222,9 @@ class TestShippingCalculator extends PHPUnit\TestCase {
 	}
 
 	/**
-	 * Error Logged - Destination From - Missing Country
+	 * Missing origin country falls back to the WooCommerce store country.
 	 */
-	public function test_errorDestFromNoCountry() {
+	public function test_dest_from_country_fallback() {
 
 		// Setup
 		$products 		= $this->getProducts( 'mock' );
@@ -123,11 +232,33 @@ class TestShippingCalculator extends PHPUnit\TestCase {
 		unset( $argsNoCountry['from']['country'] );
 		$this->calc = new MockShippingCalculator( $products, $argsNoCountry );
 
-		// Test
-		$this->expectException( \Exception::class );
-		$this->expectExceptionMessage( 'Request missing a From' );
 		$this->calc->setup_base();
+		$this->assertSame( 'WCBaseCountry', $this->calc->get_ship_from()['from_country_code'] );
 
+	}
+
+	/**
+	 * ShipStation address rules normalize U.S. territories and postcode exemptions.
+	 */
+	public function test_address_country_normalization() {
+
+		$this->calc = $this->getCalculator( 'mock', array(
+			'to' => array(
+				'country'  => 'PR',
+				'postcode' => '00901',
+			),
+		) );
+		$territory = $this->calc->get_ship_to();
+
+		$this->assertSame( 'US', $territory['to_country_code'] );
+		$this->assertSame( 'PR', $territory['to_state_province'] );
+
+		$this->calc = $this->getCalculator( 'mock', array(
+			'to' => array(
+				'country' => 'AE',
+			),
+		) );
+		$this->assertSame( '00000', $this->calc->get_ship_to()['to_postal_code'] );
 	}
 
 	/**
@@ -185,6 +316,24 @@ class TestShippingCalculator extends PHPUnit\TestCase {
 		$this->assertEmpty( reset( $products )->get_weight() ); // Ensure product has no weight
 		$this->assertSame( $minweight, reset( $requests )['weight']['value'] ); // Ensure product has weight.
 
+	}
+
+	/**
+	 * Individual packing retains the synthetic cart quantity.
+	 */
+	public function test_individual_request_quantity() {
+
+		$products = $this->getProducts( 'mock' );
+		$product = reset( $products );
+		$this->calc = new MockShippingCalculator( array( $product ), array(
+			'cart' => array(
+				'quantity' => 3,
+			),
+		) );
+		$requests = $this->calc->get_requestsby_individual();
+		$request = reset( $requests );
+
+		$this->assertSame( 3, $request['quantity'] );
 	}
 
 	/**
@@ -276,6 +425,24 @@ class TestShippingCalculator extends PHPUnit\TestCase {
 		$this->assertArrayHasKey( 'weight', reset( $onebox ) );
 		$this->assertSame( $total, reset( $onebox )['weight']['value'] );
 
+	}
+
+	/**
+	 * One-box packing multiplies product weight by synthetic cart quantity.
+	 */
+	public function test_onebox_request_quantity() {
+
+		$products = $this->getProducts( 'mock' );
+		$product = reset( $products );
+		$this->calc = new MockShippingCalculator( array( $product ), array(
+			'cart' => array(
+				'quantity' => 3,
+			),
+		) );
+		$requests = $this->calc->get_requestsby_onebox();
+		$request = reset( $requests );
+
+		$this->assertSame( 30.0, $request['weight']['value'] );
 	}
 
 	/**
@@ -446,6 +613,72 @@ class TestShippingCalculator extends PHPUnit\TestCase {
 
 
 	/**------------------------------------------------------------------------------------------------ **/
+	/** :: Tests - Rate Adjustments :: **/
+	/**------------------------------------------------------------------------------------------------ **/
+	/**
+	 * Flat service adjustments apply once for each represented package.
+	 */
+	public function test_flat_service_adjustment_uses_package_quantity() {
+
+		$wc_rate = $this->get_rate_fixture();
+		$this->calc->apply_service_adjustments( $wc_rate, array(
+			'adjustment_type' => 'flat',
+			'adjustment'      => 4,
+		) );
+
+		$this->assertSame( 42.0, array_sum( $wc_rate['cost'] ) );
+		$this->assertSame( 12.0, $wc_rate['meta_data']['rates'][0]['adjustment']['cost'] );
+	}
+
+	/**
+	 * Percentage service adjustments use the full quantity-group cost.
+	 */
+	public function test_percentage_service_adjustment_uses_base_cost() {
+
+		$wc_rate = $this->get_rate_fixture();
+		$this->calc->apply_service_adjustments( $wc_rate, array(
+			'adjustment_type' => 'percentage',
+			'adjustment'      => 10,
+		) );
+
+		$this->assertSame( 33.0, array_sum( $wc_rate['cost'] ) );
+		$this->assertSame( 3.0, $wc_rate['meta_data']['rates'][0]['adjustment']['cost'] );
+	}
+
+	/**
+	 * Global flat adjustments apply once for each represented package.
+	 */
+	public function test_global_flat_adjustment_uses_package_quantity() {
+
+		$this->calc = $this->getCalculator( 'mock', array(
+			'ssopt.global_adjustment_type' => 'flat',
+			'ssopt.global_adjustment'      => 4,
+		) );
+		$wc_rate = $this->get_rate_fixture();
+		$this->calc->apply_service_adjustments( $wc_rate, array() );
+
+		$this->assertSame( 42.0, array_sum( $wc_rate['cost'] ) );
+		$this->assertTrue( $wc_rate['meta_data']['rates'][0]['adjustment']['global'] );
+	}
+
+	/**
+	 * Global percentage adjustments use the full quantity-group cost.
+	 */
+	public function test_global_percentage_adjustment_uses_base_cost() {
+
+		$this->calc = $this->getCalculator( 'mock', array(
+			'ssopt.global_adjustment_type' => 'percentage',
+			'ssopt.global_adjustment'      => 10,
+		) );
+		$wc_rate = $this->get_rate_fixture();
+		$this->calc->apply_service_adjustments( $wc_rate, array() );
+
+		$this->assertSame( 33.0, array_sum( $wc_rate['cost'] ) );
+		$this->assertSame( 3.0, $wc_rate['meta_data']['rates'][0]['adjustment']['cost'] );
+	}
+
+
+	/**------------------------------------------------------------------------------------------------ **/
 	/** :: Helpers :: **/
 	/**------------------------------------------------------------------------------------------------ **/
 	/**
@@ -498,6 +731,18 @@ class TestShippingCalculator extends PHPUnit\TestCase {
 		);
 	}
 
+	/**
+	 * Return a rate representing three identical packages.
+	 */
+	protected function get_rate_fixture() {
+		return array(
+			'cost' => array( 10.0, 10.0, 10.0 ),
+			'meta_data' => array(
+				'rates' => array( array() ),
+			),
+		);
+	}
+
 }
 
 
@@ -505,6 +750,8 @@ class TestShippingCalculator extends PHPUnit\TestCase {
 /** :: Mock Shipping Calculator :: **/
 /**------------------------------------------------------------------------------------------------ **/
 class MockShippingCalculator extends \IQLRSS\Core\Classes\Shipping_Calculator {
+	protected $logs = array();
+
 	public function getProp( $key, $default = '' ) {
 		return ( property_exists( $this, $key ) ) ? $this->$key : $default;
 	}
@@ -517,8 +764,12 @@ class MockShippingCalculator extends \IQLRSS\Core\Classes\Shipping_Calculator {
 		return parent::get( $key, $default );
 	}
 	public function log( $error, $level = 'info', $context = array() ) {
-		if( in_array( $level, array( 'debug', 'notice' ) ) ) return;
-		throw new \Exception( $error );
+		$this->logs[] = compact( 'error', 'level', 'context' );
+		if( 'error' === $level ) throw new \Exception( $error );
+		return $error;
+	}
+	public function apply_service_adjustments( &$wc_rate, $service_arr ) {
+		$this->process_service_adjustments( $wc_rate, array(), array(), $service_arr );
 	}
 	protected function api() {
 		return new \IQLRSS\Tests\Mockeries\ShipStationApi();

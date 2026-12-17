@@ -121,6 +121,57 @@ class ApiVTwo extends PHPUnit\TestCase {
 	}
 
 
+	/**------------------------------------------------------------------------------------------------ **/
+	/** :: Rate Normalization :: **/
+	/**------------------------------------------------------------------------------------------------ **/
+	/**
+	 * Malformed, failed, free, and incompatible package quotes are excluded.
+	 */
+	public function test_normalize_rates_rejects_unusable_quotes() {
+
+		$valid = $this->get_rate_fixture();
+		$incompatible = array_merge( $valid, array( 'package_type' => 'flat_rate_box' ) );
+		$failed = array_merge( $valid, array( 'error_messages' => array( 'Unavailable' ) ) );
+		$free = $valid;
+		$free['shipping_amount']['amount'] = 0;
+
+		$rates = $this->api->normalize_rates( array(
+			array(),
+			'malformed',
+			$incompatible,
+			$failed,
+			$free,
+			$valid,
+		), array( 'package_code' => 'custom_box' ) );
+
+		$this->assertCount( 1, $rates );
+		$this->assertSame( 'ups_ground', $rates[0]['code'] );
+		$this->assertSame( 12.5, $rates[0]['cost'] );
+	}
+
+	/**
+	 * Quick Rates retain all ShipStation charges without adding them to estimates.
+	 */
+	public function test_normalize_quick_rate_charges() {
+
+		$rate = $this->get_rate_fixture();
+		$rate['other_amount'] = array( 'amount' => 2.0, 'currency' => 'usd' );
+		$rate['insurance_amount'] = array( 'amount' => 3.0, 'currency' => 'usd' );
+		$rate['confirmation_amount'] = array( 'amount' => 4.0, 'currency' => 'usd' );
+
+		$estimate_rates = $this->api->normalize_rates( array( $rate ) );
+		$quick_rates = $this->api->normalize_rates( array( $rate ), array(), true );
+		$estimate = reset( $estimate_rates );
+		$quick = reset( $quick_rates );
+
+		$this->assertSame( array( 'service_other' ), array_keys( $estimate['other_costs'] ) );
+		$this->assertSame(
+			array( 'service_other', 'insurance_amount', 'confirmation_amount' ),
+			array_keys( $quick['other_costs'] )
+		);
+	}
+
+
 
 	/**------------------------------------------------------------------------------------------------ **/
 	/** :: Utility Tests :: **/
@@ -164,9 +215,34 @@ class ApiVTwo extends PHPUnit\TestCase {
 
 		$coreApi = new \IQLRSS\Core\Api\Shipstation();
 		$mirrorMock = new \ReflectionMethod( $coreApi, 'prefix_key' );
-		$this->assertSame( 'iqlrss_foo', $mirrorMock->invoke( $coreApi, 'foo' ) );
-		$this->assertSame( 'iqlrss-foo', $mirrorMock->invoke( $coreApi, 'foo', '-' ) );
+		$prefix = sprintf(
+			'%s_%s_%d',
+			\IQLRSS\Driver::get( 'slug' ),
+			str_replace( '.', '_', \IQLRSS\Driver::get( 'version' ) ),
+			absint( \IQLRSS\Driver::get_opt( 'cache_generation', 0 ) )
+		);
+		$this->assertSame( "{$prefix}_foo", $mirrorMock->invoke( $coreApi, 'foo' ) );
+		$this->assertSame( "{$prefix}-foo", $mirrorMock->invoke( $coreApi, 'foo', '-' ) );
 
+	}
+
+
+	/**
+	 * Return a valid ShipStation v2 rate fixture.
+	 */
+	protected function get_rate_fixture() {
+		return array(
+			'service_type'         => 'UPS Ground',
+			'service_code'         => 'ups_ground',
+			'carrier_id'           => 'se-ups',
+			'carrier_code'         => 'ups',
+			'carrier_friendly_name'=> 'UPS',
+			'package_type'         => 'package',
+			'shipping_amount'      => array(
+				'amount'   => 12.5,
+				'currency' => 'usd',
+			),
+		);
 	}
 
 }
