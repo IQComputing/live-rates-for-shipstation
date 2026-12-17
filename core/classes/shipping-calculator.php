@@ -1072,25 +1072,59 @@ class Shipping_Calculator {
             return $this->api()->get_shipping_rates_batch( $fallback );
         }
 
-        $fallback = array();
+        $fallback        = array();
+        $shared_services = null;
         foreach( $responses as $key => $result ) {
+
+            if( is_wp_error( $result ) ) {
+                $shared_services = array();
+            }
+
             if( $this->can_fallback_quick_rate( $result ) ) {
                 $fallback[ $key ] = $this->requests['reqs'][ $key ];
             } else if( ! is_wp_error( $result ) ) {
 
-                $covered = array();
+                $package_services = array();
                 foreach( $result as $shiprate ) {
                     if( $this->resolve_enabled_service( $shiprate ) ) {
-                        $covered[] = $shiprate['carrier_id'];
+                        $carrier = strtolower( $shiprate['carrier_id'] );
+                        $hash    = $this->get_rate_hash( array( 'shiprate' => $shiprate ) );
+                        $package_services[ $carrier ][ $hash ] = true;
                     }
                 }
 
-                $missing = array_values( array_udiff( $carrier_ids, $covered, 'strcasecmp' ) );
+                if( null === $shared_services ) {
+                    $shared_services = $package_services;
+                } else {
+                    $shared_services = array_intersect_key( $shared_services, $package_services );
+                    foreach( $shared_services as $carrier => $services ) {
+                        $shared_services[ $carrier ] = array_intersect_key( $services, $package_services[ $carrier ] );
+                    }
+                }
+
+                $missing = array_values( array_udiff( $carrier_ids, array_keys( $package_services ), 'strcasecmp' ) );
                 if( ! empty( $missing ) ) {
                     $fallback[ $key ] = $this->requests['reqs'][ $key ];
                     $fallback[ $key ]['carrier_ids'] = $missing;
                 }
             }
+        }
+
+        // A carrier can quote every box without offering one service for the whole cart.
+        $estimate_carriers = array_filter( $shared_services ?? array(), fn( $services ) => empty( $services ) );
+        $retry_ids         = array_uintersect( $carrier_ids, array_keys( $estimate_carriers ), 'strcasecmp' );
+        if( ! empty( $retry_ids ) ) {
+
+            $retry_carriers = array_fill_keys( array_map( 'strtolower', $retry_ids ), true );
+            foreach( $responses as $key => $result ) {
+                $fallback_ids    = $fallback[ $key ]['carrier_ids'] ?? array();
+                $fallback[ $key ] = $fallback[ $key ] ?? $this->requests['reqs'][ $key ];
+                $fallback[ $key ]['carrier_ids'] = array_values( array_unique( array_merge( $fallback_ids, $retry_ids ) ) );
+
+                // Use estimates for every box from these carriers so each service has a consistent quote source.
+                $responses[ $key ] = array_filter( $result, fn( $rate ) => ! isset( $retry_carriers[ strtolower( $rate['carrier_id'] ) ] ) );
+            }
+
         }
 
         if( ! empty( $fallback ) ) {
