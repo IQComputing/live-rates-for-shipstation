@@ -3,7 +3,7 @@ Contributors: iqcomputing
 Tags: woocommerce, shipstation, usps, ups, fedex
 Requires at least: 6.5
 Tested up to: 7.2
-Stable tag: 1.2.18
+Stable tag: 1.2.19
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -51,7 +51,7 @@ Don't have a ShipStation account? [Open a ShipStation account today!](https://ww
 
 == Changelog ==
 
-= 1.2.19 (2026-12-28) =
+= 1.2.19 (2026-12-17) =
 * Reuses identical package-rate requests within each calculation while retaining every carton's shipping charges, adjustments, and metadata.
 * Adds unique and reused request counts to the rate retrieval debug summary.
 * Adds global and per-Shipping Zone destination address type settings for unknown, residential, or commercial rate requests.
